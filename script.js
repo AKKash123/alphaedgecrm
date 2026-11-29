@@ -11,8 +11,6 @@ const INSTITUTE = {
   contact: '+91-9064121650'
   
 };
-/* ========================================= */
-
 const $ = id => document.getElementById(id);
 const money = n => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let records = [];
@@ -20,27 +18,43 @@ let students = [];
 let lastBill = null;
 
 /* ---------- API ---------- */
-// Posts through a hidden form + iframe and receives the reply via postMessage,
-// so it works from file://, localhost or any hosting (no CORS needed).
-function api(payload) {
+// Sends a request to the Google Sheet backend.
+// 1) direct fetch (clear errors, works on https and localhost)
+// 2) fallback: hidden form + iframe + postMessage (works from file:// too)
+// The same request id is reused, so a retry never saves a bill twice.
+async function api(payload) {
+  if (SCRIPT_URL.startsWith('PASTE')) throw new Error('Set SCRIPT_URL in script.js first.');
+  const body = { ...payload, pass: sessionStorage.getItem('aea_pass') || '', cid: Date.now() + Math.random().toString(36).slice(2) };
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // avoids CORS preflight
+      body: JSON.stringify({ ...body, mode: 'json' })
+    });
+    return await res.json();
+  } catch (e) {
+    return viaFrame(body);
+  }
+}
+
+function viaFrame(body) {
   return new Promise((resolve, reject) => {
-    if (SCRIPT_URL.startsWith('PASTE')) return reject(new Error('Set SCRIPT_URL in script.js first.'));
-    const cid = Date.now() + Math.random().toString(36).slice(2);
+    const cid = body.cid;
     const iframe = document.createElement('iframe');
     iframe.name = 'f' + cid; iframe.hidden = true;
     const form = document.createElement('form');
     form.method = 'POST'; form.action = SCRIPT_URL; form.target = iframe.name;
     const input = document.createElement('input');
-    input.type = 'hidden'; input.name = 'payload';
-    input.value = JSON.stringify({ ...payload, pass: sessionStorage.getItem('aea_pass') || '', cid });
+    input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(body);
     form.append(input);
     document.body.append(iframe, form);
 
     const done = () => { window.removeEventListener('message', onMsg); clearTimeout(timer); iframe.remove(); form.remove(); };
     const onMsg = e => { if (e.data && e.data.cid === cid) { done(); resolve(e.data); } };
     const timer = setTimeout(() => {
-      done(); reject(new Error('No response from the server. Check that the deployment access is set to Anyone.'));
-    }, 30000);
+      done();
+      reject(new Error('No response from the server. Open your SCRIPT_URL in a new tab: it should say "Alpha Edge billing API is live." If it does not, redeploy Code.gs (New version) with access set to Anyone.'));
+    }, 20000);
     window.addEventListener('message', onMsg);
     form.submit();
   });
