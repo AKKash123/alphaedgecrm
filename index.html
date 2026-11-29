@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12304f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Alpha Edge Academy | Admin Billing</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installEvt=e;window.dispatchEvent(new Event('installready'));});</script>
+<meta name="apple-mobile-web-app-title" content="Alpha Edge">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/datatables.net-dt/1.13.6/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="offline" id="offline" hidden>You are offline. Saving and loading bills needs an internet connection.</div>
+
+<!-- Admin login -->
+<div class="login" id="login">
+  <form class="login-card" id="loginForm">
+    <img src="logo.png" alt="Alpha Edge Academy">
+    <h1>Admin sign in</h1>
+    <input type="password" id="adminPass" placeholder="Admin password" autocomplete="current-password" required>
+    <p class="msg error" id="loginMsg"></p>
+    <button type="submit">Sign in</button>
+    <button type="button" class="install" id="installBtn">Install app</button>
+  </form>
+</div>
+
+<div class="admin-panel" id="app" hidden>
+
+  <aside class="sidebar">
+    <div class="logo-section">
+      <img src="logo.png" alt="Alpha Edge Academy">
+      <h2>Alpha Edge Academy</h2>
+      <p>Admin Panel</p>
+    </div>
+    <nav>
+      <button class="nav" data-tab="students">Student registration</button>
+      <button class="nav active" data-tab="newBill">New bill</button>
+      <button class="nav" data-tab="records">Bill records</button>
+      <button class="nav" data-tab="ledger">Data tables</button>
+    </nav>
+    <button class="nav logout" id="logout">Sign out</button>
+  </aside>
+
+  <main class="main-content">
+
+    <div class="install-banner" id="installBanner" hidden>
+      <span>Install Alpha Edge on this device for quick access.</span>
+      <button type="button" id="installBtn2">Install</button>
+      <button type="button" class="x" id="installClose" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- Student registration -->
+    <section class="tab" id="students" hidden>
+      <h1>Student registration</h1>
+      <form class="form-card" id="stuForm">
+        <div class="grid">
+          <label>Student name<input type="text" id="sName" required></label>
+          <label>Phone number<input type="tel" id="sPhone" pattern="[0-9+\- ]{10,15}" required></label>
+          <label>Email<input type="email" id="sEmail"></label>
+          <label>Course name<input type="text" id="sCourse" required></label>
+          <label>Course fee (₹)<input type="number" id="sFee" min="0" step="0.01" required></label>
+          <label>Address<input type="text" id="sAddr"></label>
+        </div>
+        <p class="msg" id="stuMsg"></p>
+        <button type="submit" id="stuBtn">Register student</button>
+      </form>
+      <h2 class="list-title">Registered students</h2>
+      <div class="dt-card">
+        <table id="stuTable" class="display nowrap" style="width:100%"></table>
+      </div>
+    </section>
+
+    <!-- New bill -->
+    <section class="tab" id="newBill">
+      <h1>Student registration bill</h1>
+
+      <form class="form-card" id="billForm">
+        <div class="grid">
+          <label class="full">Registered student
+            <select id="studentPick" required><option value="">Select a student</option></select>
+          </label>
+          <label>Student name<input type="text" id="studentName" readonly required></label>
+          <label>Student ID<input type="text" id="studentId" readonly required></label>
+          <label>Phone number<input type="text" id="phone" readonly required></label>
+          <label>Course name<input type="text" id="courseName" readonly required></label>
+          <label>Registration fee (₹)<input type="number" id="regFee" min="0" step="0.01" required></label>
+          <label>Course fee (₹)<input type="number" id="courseFee" min="0" step="0.01" required></label>
+          <label>Paid amount (₹)<input type="number" id="paidAmount" min="0" step="0.01" required></label>
+          <label>Payment mode
+            <select id="payMode">
+              <option>Cash</option><option>UPI</option><option>Card</option><option>Bank transfer</option>
+            </select>
+          </label>
+        </div>
+        <div class="live-total">
+          <span>Total <b id="liveTotal">₹0.00</b></span>
+          <span>Due <b id="liveDue">₹0.00</b></span>
+        </div>
+        <p class="msg" id="billMsg"></p>
+        <button type="submit" id="genBtn">Save and generate PDF</button>
+      </form>
+
+      <div class="receipt" id="receipt" hidden>
+        <div>
+          <p class="muted">Bill saved to Google Sheet</p>
+          <h2 id="rcRef"></h2>
+          <p id="rcInfo"></p>
+        </div>
+        <button id="rcDownload">Download PDF again</button>
+      </div>
+    </section>
+
+    <!-- Records -->
+    <section class="tab" id="records" hidden>
+      <div class="rec-head">
+        <h1>Bill records</h1>
+        <div class="rec-tools">
+          <input type="search" id="search" placeholder="Search name, ID, ref or phone">
+          <button id="refresh">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="recMsg"></p>
+      <div class="table-wrap">
+        <table class="rec-table">
+          <thead><tr>
+            <th>Ref ID</th><th>Date</th><th>Student</th><th>Course</th>
+            <th class="num">Total</th><th class="num">Paid</th><th class="num">Due</th><th></th>
+          </tr></thead>
+          <tbody id="recBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Students and their bills -->
+    <section class="tab" id="ledger" hidden>
+      <div class="rec-head">
+        <h1>Students and their bills</h1>
+        <div class="rec-tools">
+          <input type="search" id="ldSearch" placeholder="Search name, ID, phone, course or ref">
+          <select id="ldFilter" aria-label="Filter">
+            <option value="all">All students</option>
+            <option value="due">Has due amount</option>
+            <option value="paid">Fully paid</option>
+            <option value="nobills">No bills yet</option>
+          </select>
+          <select id="ldSort" class="ld-sort" aria-label="Sort by">
+            <option value="name:asc">Name A-Z</option>
+            <option value="due:desc">Highest due</option>
+            <option value="total:desc">Highest total</option>
+            <option value="paid:desc">Most paid</option>
+            <option value="count:desc">Most bills</option>
+          </select>
+          <button id="ldRefresh">Refresh</button>
+          <button id="ldExport">Export CSV</button>
+        </div>
+      </div>
+      <div class="stats" id="ldStats"></div>
+      <p class="msg" id="ldMsg"></p>
+      <div class="table-wrap">
+        <table class="rec-table ld-table">
+          <thead><tr id="ldHead">
+            <th data-sort="studentId">Student ID</th><th data-sort="name">Student</th><th data-sort="course">Course</th>
+            <th class="num" data-sort="count">Bills</th><th class="num" data-sort="total">Total</th>
+            <th class="num" data-sort="paid">Paid</th><th class="num" data-sort="due">Due</th><th></th>
+          </tr></thead>
+          <tbody id="ldBody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="ldPrev">Previous</button><span id="ldPage" class="muted"></span><button id="ldNext">Next</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/datatables.net/1.13.6/jquery.dataTables.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
